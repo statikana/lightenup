@@ -1,16 +1,21 @@
-#include <Stepper.h>;
-const int pinLightDiode1 = A0;
-const int pinLightDiode2 = A1;
+const int pinLightDiodeLeft = A0;
+const int pinLightDiodeRight = A1;
 const int pinMotor1 = 8;
 const int pinMotor2 = 9;
 const int pinMotor3 = 10;
 const int pinMotor4 = 11;
 
+// technically, these should be reversed, but because the
+// stepper motor's gear powers another gear, the rotation
+// gets reversed in practice.
+const bool CW = false;
+const bool CCW = true;
+
 // keeps track of step sequence for stepper motor
-int _step = 0;
+int step_pos = 0;
 
 void setup() {
-  Serial.begin(9600);
+  // Serial.begin(9600);
 
   pinMode(8, OUTPUT);
   pinMode(9, OUTPUT);
@@ -18,15 +23,37 @@ void setup() {
   pinMode(11, OUTPUT);
 }
 
+
 void loop() {
-  float out = analogRead(pinLightDiode1);
-  float scaled_output = (out - 20) / 100;  // 20-120
-  step(scaled_output >= .5);
-  delay(1);
+  // the resistors scale from 600 to 1023 under most conditions
+  float leftOutRaw = analogRead(pinLightDiodeLeft);
+  float leftOutScaled = scale(leftOutRaw, 600, 1023);
+
+  float rightOutRaw = analogRead(pinLightDiodeRight);
+  float rightOutScaled = scale(rightOutRaw, 600, 1023);
+
+  // higher values mean less resistance => less light
+  // so, move towards the value with the most sunlight (lowest number)
+
+  float threshold = 0.02;
+
+  float diff = leftOutScaled - rightOutScaled;
+  if (diff >= threshold) { // left is greater, so right has more light. move towards right.
+    step(CW);
+  } else if (diff <= -threshold) { // right is greater, so left has more light. move towards left.
+    step(CCW);
+  }
+
+  delay(1);  // dont remove the delay
+}
+
+float scale(float num, float min, float max) {
+  // represents a number as a decimal between two numbers, e.g. scale(10, 5, 15) = 0.5
+  return (num - min) / (max - min);
 }
 
 void step(bool dir) {
-  switch(_step){
+  switch(step_pos){
     case 0:
       digitalWrite(pinMotor1, LOW);
       digitalWrite(pinMotor2, LOW);
@@ -82,15 +109,15 @@ void step(bool dir) {
       digitalWrite(pinMotor4, LOW);
       break;
     }
-    if(dir){
-      _step++;
+    if (dir) {
+      step_pos++;
     } else {
-      _step--;
+      step_pos--;
     }
-    if(_step>7){
-      _step=0;
+    if (step_pos > 7) {
+      step_pos = 0;
     }
-    if(_step<0){
-      _step=7;
+    if (step_pos < 0) {
+      step_pos = 7;
     }
 }
