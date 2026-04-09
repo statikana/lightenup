@@ -11,8 +11,15 @@ const int pinMotor4 = 11;
 const bool CW = false;
 const bool CCW = true;
 
+const float steps_per_deg = 60;
+const float degree_limit = 70;
+const int step_limit = round(degree_limit * steps_per_deg); // either direction
+
 // keeps track of step sequence for stepper motor
 int step_pos = 0;
+
+int net_steps = 0;
+
 
 void setup() {
   // Serial.begin(9600);
@@ -38,9 +45,9 @@ void loop() {
   float threshold = 0.02;
 
   float diff = leftOutScaled - rightOutScaled;
-  if (diff >= threshold) { // left is greater, so right has more light. move towards right.
+  if (diff >= threshold && net_steps >= -step_limit) { // left is greater, so right has more light. move towards right.
     step(CW);
-  } else if (diff <= -threshold) { // right is greater, so left has more light. move towards left.
+  } else if (diff <= -threshold && net_steps <= step_limit) { // right is greater, so left has more light. move towards left.
     step(CCW);
   }
 
@@ -53,6 +60,11 @@ float scale(float num, float min, float max) {
 }
 
 void step(bool dir) {
+  if (dir) {
+    net_steps += 1;
+  } else {
+    net_steps -= 1;
+  }
   switch(step_pos){
     case 0:
       digitalWrite(pinMotor1, LOW);
